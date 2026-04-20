@@ -23,6 +23,8 @@ def rollout_and_write(
     stage2_pl: Path,
     device: str,
     num_gpus: float,
+    w_hpwl: float,
+    w_overlap: float,
     checkpoint_path: str | None,
 ) -> Path:
     env = LocalRefineEnv(
@@ -31,6 +33,8 @@ def rollout_and_write(
             "circuit": circuit,
             "stage2_pl": str(stage2_pl),
             "device": device,
+            "w_hpwl": w_hpwl,
+            "w_overlap": w_overlap,
         }
     )
     algo = (
@@ -42,10 +46,13 @@ def rollout_and_write(
                 "circuit": circuit,
                 "stage2_pl": str(stage2_pl),
                 "device": device,
+                "w_hpwl": w_hpwl,
+                "w_overlap": w_overlap,
             },
         )
         .framework("torch")
-        .rollouts(num_rollout_workers=0)
+        .api_stack(enable_rl_module_and_learner=False, enable_env_runner_and_connector_v2=False)
+        .env_runners(num_env_runners=0)
         .resources(num_gpus=num_gpus)
         .training(model={"fcnet_hiddens": [256, 256]})
         .build()
@@ -91,6 +98,8 @@ def main() -> None:
         default=None,
         help="RLlib PPOConfig resources.num_gpus (defaults to 1 if --device starts with 'cuda', else 0).",
     )
+    parser.add_argument("--w-hpwl", type=float, default=1.0, help="Stage3 HPWL delta reward weight.")
+    parser.add_argument("--w-overlap", type=float, default=25.0, help="Stage3 overlap delta reward weight.")
     args = parser.parse_args()
 
     if args.num_gpus is None:
@@ -114,10 +123,13 @@ def main() -> None:
                     "stage2_pl": str(stage2_pl),
                     "seed": args.seed,
                     "device": args.device,
+                    "w_hpwl": args.w_hpwl,
+                    "w_overlap": args.w_overlap,
                 },
             )
             .framework("torch")
-            .rollouts(num_rollout_workers=0)
+            .api_stack(enable_rl_module_and_learner=False, enable_env_runner_and_connector_v2=False)
+            .env_runners(num_env_runners=0)
             .resources(num_gpus=args.num_gpus)
             .training(
                 gamma=0.99,
@@ -145,6 +157,8 @@ def main() -> None:
             stage2_pl=stage2_pl,
             device=args.device,
             num_gpus=float(args.num_gpus),
+            w_hpwl=float(args.w_hpwl),
+            w_overlap=float(args.w_overlap),
             checkpoint_path=checkpoint_path,
         )
         print(f"Wrote {out}")

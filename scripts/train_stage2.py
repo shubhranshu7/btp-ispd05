@@ -38,7 +38,8 @@ def rollout_and_write(
             env_config={"raw_root": str(raw_root), "circuits": [circuit], "device": device},
         )
         .framework("torch")
-        .rollouts(num_rollout_workers=0)
+        .api_stack(enable_rl_module_and_learner=False, enable_env_runner_and_connector_v2=False)
+        .env_runners(num_env_runners=0)
         .resources(num_gpus=num_gpus)
         .training(model={"fcnet_hiddens": [256, 256]})
         .build()
@@ -115,7 +116,8 @@ def main() -> None:
                 },
             )
             .framework("torch")
-            .rollouts(num_rollout_workers=0)
+            .api_stack(enable_rl_module_and_learner=False, enable_env_runner_and_connector_v2=False)
+            .env_runners(num_env_runners=0)
             .resources(num_gpus=args.num_gpus)
             .training(
                 gamma=0.99,

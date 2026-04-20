@@ -23,6 +23,12 @@ class LocalRefineConfig:
     max_move_frac: float = 0.05
 
 
+@dataclass(frozen=True)
+class RewardWeights:
+    hpwl: float = 1.0
+    overlap: float = 25.0
+
+
 class LocalRefineEnv(gym.Env[np.ndarray, np.ndarray]):
     metadata = {"render_modes": []}
 
@@ -41,6 +47,10 @@ class LocalRefineEnv(gym.Env[np.ndarray, np.ndarray]):
             hotspot_overlap_fraction_max=float(env_config.get("hotspot_overlap_fraction_max", 0.1)),
         )
         self._local_cfg = LocalRefineConfig(max_move_frac=float(env_config.get("max_move_frac", 0.05)))
+        self._reward_w = RewardWeights(
+            hpwl=float(env_config.get("w_hpwl", 1.0)),
+            overlap=float(env_config.get("w_overlap", 25.0)),
+        )
         self._embed_dim = int(env_config.get("embed_dim", 64))
         self._device = str(env_config.get("device", "cpu"))
 
@@ -169,7 +179,7 @@ class LocalRefineEnv(gym.Env[np.ndarray, np.ndarray]):
         dh = new_hpwl - self._last_hpwl
         dov = new_ov - self._last_ov
 
-        reward = -1.0 * dh - 25.0 * dov
+        reward = -self._reward_w.hpwl * dh - self._reward_w.overlap * dov
         self._last_hpwl = new_hpwl
         self._last_ov = new_ov
 

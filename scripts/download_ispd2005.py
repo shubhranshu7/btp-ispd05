@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+import gzip
+import shutil
 import tarfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -67,8 +69,19 @@ def _safe_extract_tar_gz(archive_path: Path, out_dir: Path) -> None:
 def _find_benchmark_root(extract_dir: Path, circuit: str) -> Path:
     candidates = [p for p in extract_dir.rglob(f"{circuit}.aux")]
     if not candidates:
+        candidates = [p for p in extract_dir.rglob(f"{circuit}.aux.gz")]
+    if not candidates:
         raise FileNotFoundError(f"Could not find {circuit}.aux under {extract_dir}")
     return candidates[0].parent
+
+
+def _copy_or_decompress(src: Path, dst: Path) -> None:
+    if src.suffix == ".gz":
+        with gzip.open(src, "rb") as fin:
+            with open(dst, "wb") as fout:
+                shutil.copyfileobj(fin, fout)
+        return
+    dst.write_bytes(src.read_bytes())
 
 
 def _rmtree(path: Path) -> None:
@@ -106,10 +119,13 @@ def download_and_extract(circuits: Iterable[str], out_root: Path, cache_root: Pa
 
         root = _find_benchmark_root(tmp_extract, circuit)
         for src in root.iterdir():
-            dst = circuit_out / src.name
+            if src.is_dir():
+                continue
+            dst_name = src.name[:-3] if src.suffix == ".gz" else src.name
+            dst = circuit_out / dst_name
             if dst.exists():
                 continue
-            dst.write_bytes(src.read_bytes())
+            _copy_or_decompress(src, dst)
 
         _rmtree(tmp_extract)
         marker.write_text("ok\n")
